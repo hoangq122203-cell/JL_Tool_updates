@@ -162,14 +162,22 @@
       <img src="./icon-192.png" alt="JL Tool" />
       <h1>JL TOOL</h1>
       <p>Hệ Thống Quản Lý Kênh TikTok</p>
+      <div id="pcConnStatus" style="margin-top:10px;font-size:11px;font-weight:700;color:#94A3B8">⏳ Đang kiểm tra kết nối máy tính gốc...</div>
     </div>
-    <form id="loginForm">
-      <label>Tài khoản</label>
-      <input id="inpUser" type="text" value="admin" autocomplete="username" required />
-      <label>Mật khẩu</label>
-      <input id="inpPass" type="password" placeholder="Nhập mật khẩu..." autocomplete="current-password" required />
-      <div id="loginErr" style="color:#F87171;font-size:12px;margin-top:10px;min-height:16px"></div>
-      <button type="submit" class="btn" style="margin-top:8px">🔐 ĐĂNG NHẬP</button>
+    <form id="loginForm" autocomplete="on">
+      <label for="inpUser">Tài khoản</label>
+      <input id="inpUser" name="username" type="text" value="admin" autocomplete="username" required />
+      <label for="inpPass">Mật khẩu</label>
+      <input id="inpPass" name="password" type="password" placeholder="Nhập mật khẩu..." autocomplete="current-password" required />
+      <label class="check-row" style="margin:12px 0 6px">
+        <input id="chkSavePw" type="checkbox" checked />
+        <span>Lưu tài khoản & mật khẩu trên điện thoại</span>
+      </label>
+      <div id="loginErr" style="color:#F87171;font-size:12px;margin-top:6px;min-height:16px"></div>
+      <button type="submit" id="btnLoginSubmit" class="btn" style="margin-top:8px">🔐 ĐĂNG NHẬP</button>
+      <button type="button" id="btnBioLogin" class="btn hidden" onclick="loginWithBiometric()" style="margin-top:10px;background:linear-gradient(90deg,#0F766E,#0D9488)">
+        👤 ĐĂNG NHẬP BẰNG KHUÔN MẶT / VÂN TAY
+      </button>
     </form>
   </div>
 </div>
@@ -305,8 +313,9 @@
         <input id="oldPw" type="password" placeholder="Mật khẩu cũ" />
         <input id="newPw" type="password" placeholder="Mật khẩu mới" />
       </div>
-      <div class="row" style="margin-top:10px">
+      <div class="row" style="margin-top:10px;flex-wrap:wrap">
         <button class="btn-sm btn-green" onclick="changePassword()">Đổi mật khẩu</button>
+        <button class="btn-sm btn-slate" onclick="setupBiometric()" style="background:#0F766E">👤 Bật Khuôn mặt / Vân tay</button>
         <button class="btn-sm btn-red" onclick="doLogout()">Đăng xuất</button>
       </div>
     </div>
@@ -330,7 +339,8 @@ let CHANNELS = [];
 let SCHED_FILTER = 'all';
 let CUT_POLL = null;
 
-const ENDPOINT_JSON = 'https://raw.githubusercontent.com/hoangq122203-cell/JL_Tool_updates/main/mobile/endpoint.json';
+const ENDPOINT_API = 'https://api.github.com/repos/hoangq122203-cell/JL_Tool_updates/contents/mobile/endpoint.json';
+const ENDPOINT_RAW = 'https://raw.githubusercontent.com/hoangq122203-cell/JL_Tool_updates/main/mobile/endpoint.json';
 
 async function resolveApiBase(force = false) {
   if (!location.hostname.endsWith('github.io')) {
@@ -338,8 +348,12 @@ async function resolveApiBase(force = false) {
     return API_BASE;
   }
   if (API_BASE && !force) return API_BASE;
+  // Ưu tiên GitHub API (không bị cache CDN 5 phút như raw.githubusercontent.com)
   try {
-    const r = await fetch(`${ENDPOINT_JSON}?t=${Date.now()}`, { cache: 'no-store' });
+    const r = await fetch(`${ENDPOINT_API}?t=${Date.now()}`, {
+      headers: { 'Accept': 'application/vnd.github.raw+json' },
+      cache: 'no-store'
+    });
     if (r.ok) {
       const d = await r.json();
       if (d && d.api_url) {
@@ -348,7 +362,126 @@ async function resolveApiBase(force = false) {
       }
     }
   } catch {}
+  try {
+    const r2 = await fetch(`${ENDPOINT_RAW}?t=${Date.now()}`, { cache: 'no-store' });
+    if (r2.ok) {
+      const d2 = await r2.json();
+      if (d2 && d2.api_url) {
+        API_BASE = d2.api_url.replace(/\/+$/, '');
+        return API_BASE;
+      }
+    }
+  } catch {}
   return API_BASE;
+}
+
+function getSavedCreds() {
+  try {
+    const raw = localStorage.getItem('jl_saved_creds');
+    if (!raw) return null;
+    const obj = JSON.parse(atob(raw));
+    if (obj && obj.u && obj.p) return obj;
+  } catch {}
+  return null;
+}
+
+function saveCreds(u, p) {
+  try { localStorage.setItem('jl_saved_creds', btoa(JSON.stringify({ u, p }))); } catch {}
+}
+
+function clearCreds() {
+  localStorage.removeItem('jl_saved_creds');
+  localStorage.removeItem('jl_bio_cred_id');
+}
+
+function b64uToBuf(s) {
+  const pad = '='.repeat((4 - s.length % 4) % 4);
+  const b64 = (s + pad).replace(/-/g, '+').replace(/_/g, '/');
+  const bin = atob(b64);
+  const arr = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+  return arr;
+}
+
+function bufToB64u(buf) {
+  const arr = new Uint8Array(buf);
+  let bin = '';
+  for (let i = 0; i < arr.length; i++) bin += String.fromCharCode(arr[i]);
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+async function setupBiometric() {
+  if (!window.PublicKeyCredential || !navigator.credentials) {
+    return toast('Trình duyệt này chưa hỗ trợ quét Khuôn mặt / Vân tay!');
+  }
+  const saved = getSavedCreds();
+  if (!saved) {
+    return toast('Hãy đăng xuất và đăng nhập lại có tích "Lưu mật khẩu" trước!');
+  }
+  try {
+    const challenge = crypto.getRandomValues(new Uint8Array(32));
+    const userId = new TextEncoder().encode('jltool-admin-user');
+    const cred = await navigator.credentials.create({
+      publicKey: {
+        challenge,
+        rp: { name: 'JL Tool', id: location.hostname },
+        user: { id: userId, name: saved.u, displayName: 'JL Tool Admin' },
+        pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+        authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required' },
+        timeout: 60000
+      }
+    });
+    if (cred && cred.rawId) {
+      localStorage.setItem('jl_bio_cred_id', bufToB64u(cred.rawId));
+      toast('✅ Đã bật đăng nhập bằng Khuôn mặt / Vân tay!');
+    }
+  } catch (e) {
+    toast('Chưa kích hoạt được sinh trắc học: ' + (e.message || 'Đã hủy'));
+  }
+}
+
+async function loginWithBiometric() {
+  const saved = getSavedCreds();
+  const bioId = localStorage.getItem('jl_bio_cred_id');
+  if (!saved || !bioId) return toast('Chưa kích hoạt Khuôn mặt / Vân tay!');
+  try {
+    const challenge = crypto.getRandomValues(new Uint8Array(32));
+    await navigator.credentials.get({
+      publicKey: {
+        challenge,
+        rpId: location.hostname,
+        allowCredentials: [{ type: 'public-key', id: b64uToBuf(bioId) }],
+        userVerification: 'required',
+        timeout: 60000
+      }
+    });
+    await performLogin(saved.u, saved.p, true);
+  } catch (e) {
+    document.getElementById('loginErr').textContent = 'Xác thực khuôn mặt/vân tay chưa hoàn tất.';
+  }
+}
+
+async function checkPcConnection() {
+  const stEl = document.getElementById('pcConnStatus');
+  if (!stEl) return;
+  stEl.style.color = '#94A3B8';
+  stEl.textContent = '⏳ Đang kiểm tra kết nối máy tính gốc...';
+  await resolveApiBase(true);
+  if (location.hostname.endsWith('github.io') && !API_BASE) {
+    stEl.style.color = '#F87171';
+    stEl.textContent = '🔴 Máy tính gốc chưa bật Chay_JL_Mobile_Admin.bat';
+    return;
+  }
+  try {
+    const r = await fetch(`${API_BASE}/api/ping`, { cache: 'no-store' });
+    if (r.ok) {
+      stEl.style.color = '#4ADE80';
+      stEl.textContent = '🟢 Đã kết nối máy tính gốc — Sẵn sàng đăng nhập';
+      return;
+    }
+  } catch {}
+  stEl.style.color = '#F87171';
+  stEl.textContent = '🔴 Chưa kết nối được máy tính gốc (hãy bật Chay_JL_Mobile_Admin.bat trên PC)';
 }
 
 function toast(msg) {
@@ -385,6 +518,15 @@ async function api(path, opts = {}) {
 function showLogin() {
   document.getElementById('loginView').classList.remove('hidden');
   document.getElementById('appView').classList.add('hidden');
+  const saved = getSavedCreds();
+  if (saved) {
+    document.getElementById('inpUser').value = saved.u;
+    document.getElementById('inpPass').value = saved.p;
+    document.getElementById('chkSavePw').checked = true;
+  }
+  const hasBio = !!(saved && localStorage.getItem('jl_bio_cred_id') && window.PublicKeyCredential);
+  document.getElementById('btnBioLogin').classList.toggle('hidden', !hasBio);
+  checkPcConnection();
 }
 
 function showApp() {
@@ -394,9 +536,12 @@ function showApp() {
   pollCutStatus();
 }
 
-document.getElementById('loginForm').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  document.getElementById('loginErr').textContent = '';
+async function performLogin(username, password, savePw) {
+  const errEl = document.getElementById('loginErr');
+  const btn = document.getElementById('btnLoginSubmit');
+  errEl.textContent = '';
+  btn.disabled = true;
+  btn.textContent = '⏳ Đang đăng nhập...';
   try {
     await resolveApiBase(true);
     if (location.hostname.endsWith('github.io') && !API_BASE) {
@@ -405,21 +550,32 @@ document.getElementById('loginForm').addEventListener('submit', async (e) => {
     const res = await fetch(`${API_BASE}/api/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        username: document.getElementById('inpUser').value.trim(),
-        password: document.getElementById('inpPass').value
-      })
+      body: JSON.stringify({ username, password })
     });
     const d = await res.json();
     if (!res.ok) throw new Error(d.detail || 'Đăng nhập thất bại');
     TOKEN = d.token;
     localStorage.setItem('jl_admin_token', TOKEN);
+    if (savePw) saveCreds(username, password);
+    else clearCreds();
     showApp();
   } catch (err) {
-    document.getElementById('loginErr').textContent = err.message === 'Failed to fetch'
-      ? 'Không kết nối được máy tính gốc (kiểm tra máy tính đã bật Chay_JL_Mobile_Admin.bat chưa!)'
+    errEl.textContent = err.message === 'Failed to fetch'
+      ? 'Không kết nối được máy tính gốc (hãy bật Chay_JL_Mobile_Admin.bat trên PC và chờ dòng đồng bộ xanh!)'
       : err.message;
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '🔐 ĐĂNG NHẬP';
   }
+}
+
+document.getElementById('loginForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  await performLogin(
+    document.getElementById('inpUser').value.trim(),
+    document.getElementById('inpPass').value,
+    document.getElementById('chkSavePw').checked
+  );
 });
 
 async function doLogout() {
