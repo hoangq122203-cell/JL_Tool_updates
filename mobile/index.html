@@ -653,7 +653,7 @@ function renderChannels() {
         <div><div style="font-size:10px;color:#94A3B8">ĐÃ ĐĂNG</div><div style="font-size:14px;font-weight:800;color:#4ADE80">🎬 ${fmtNum(c.posted_count)}</div></div>
       </div>
       <div class="sub">🌐 <b>Kết nối / IP:</b> ${esc(c.ip_display || (c.network_type === 'proxy' ? 'Proxy' : 'IP: VPN'))} &nbsp;|&nbsp; 🎞️ ${cropLabel(c.crop_frame)}</div>
-      <div class="sub">📅 <b>Lịch đăng:</b> <b style="color:${c.pending_count>0?'#38BDF8':'#F87171'}">${c.pending_count} video chờ</b>${c.failed_count>0 ? ` &nbsp;(<span style="color:#F87171">${c.failed_count} lỗi</span>)` : ''}${c.next_time ? ` &nbsp;• Tiếp: ${esc(c.next_time)}` : ''}</div>
+      <div class="sub">📅 <b>Lịch đăng:</b> <b style="color:${c.schedule_status==='active'?'#4ADE80':(c.schedule_status==='empty'?'#F87171':'#FBBF24')}">${esc(c.schedule_label || (c.pending_count + ' video chờ'))}</b>${c.failed_count>0 ? ` &nbsp;(<span style="color:#F87171">${c.failed_count} lỗi</span>)` : ''}${c.next_time ? ` &nbsp;• Tiếp: ${esc(c.next_time)}` : ''}</div>
       <div class="sub">📺 <b>Nguồn YouTube:</b> ${c.youtube_channel_name ? esc(c.youtube_channel_name) : '<span style="color:#64748B">Chưa gắn nguồn</span>'}</div>
       <div style="margin-top:10px;display:flex;gap:8px;align-items:center;justify-content:space-between">
         <button class="btn-sm btn-slate" onclick="jumpToCut(${c.id})">✂️ Cắt nguồn YouTube</button>
