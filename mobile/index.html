@@ -503,9 +503,14 @@ async function api(path, opts = {}) {
   try {
     res = await fetch(`${API_BASE}${path}`, Object.assign({}, opts, { headers }));
   } catch (e) {
-    // Nếu máy tính vừa khởi động lại tạo đường truyền mới -> tự cập nhật lại endpoint 1 lần
+    // Nếu máy tính vừa khởi động lại tạo đường truyền mới -> tự cập nhật lại endpoint & thử lại
     await resolveApiBase(true);
-    res = await fetch(`${API_BASE}${path}`, Object.assign({}, opts, { headers }));
+    try {
+      await new Promise(r => setTimeout(r, 800));
+      res = await fetch(`${API_BASE}${path}`, Object.assign({}, opts, { headers }));
+    } catch (e2) {
+      throw new Error('Mạng tạm gián đoạn hoặc PC vừa đổi đường truyền — bấm lại 1 lần nữa!');
+    }
   }
   if (res.status === 401) {
     TOKEN = '';
@@ -664,7 +669,8 @@ function renderChannels() {
 }
 
 let CURRENT_TAB = 'channels';
-function refreshCurrentTab() {
+async function refreshCurrentTab() {
+  await resolveApiBase(true);
   if (CURRENT_TAB === 'channels') loadOverview();
   else if (CURRENT_TAB === 'schedules') loadSchedules();
   else if (CURRENT_TAB === 'more') loadHistory();
