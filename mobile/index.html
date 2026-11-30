@@ -1,0 +1,664 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0B1120" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="JL Tool" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" href="./icon-192.png" type="image/png" />
+  <link rel="apple-touch-icon" href="./icon-512.png" />
+  <title>JL Tool</title>
+  <style>
+    :root {
+      --bg: #0B1120;
+      --card: #111C33;
+      --card2: #0F172A;
+      --border: #1E3354;
+      --text: #F8FAFC;
+      --muted: #94A3B8;
+      --blue: #38BDF8;
+      --primary: #0284C7;
+      --primary2: #2563EB;
+      --green: #22C55E;
+      --yellow: #F59E0B;
+      --red: #EF4444;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0; background: var(--bg); color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      padding-bottom: calc(74px + env(safe-area-inset-bottom));
+    }
+    .hidden { display: none !important; }
+
+    /* LOGIN SCREEN */
+    #loginView {
+      min-height: 100vh; display: flex; flex-direction: column;
+      justify-content: center; align-items: center; padding: 24px;
+      background: radial-gradient(circle at top, #172554 0%, #0B1120 65%);
+    }
+    .login-card {
+      width: 100%; max-width: 380px; background: var(--card);
+      border: 1px solid var(--border); border-radius: 20px; padding: 28px 22px;
+      box-shadow: 0 20px 50px rgba(0,0,0,.45);
+    }
+    .logo-wrap { text-align: center; margin-bottom: 22px; }
+    .logo-wrap img { width: 68px; height: 68px; border-radius: 16px; }
+    .logo-wrap h1 { margin: 10px 0 4px; font-size: 22px; color: var(--blue); }
+    .logo-wrap p { margin: 0; font-size: 12px; color: var(--muted); }
+    label { display: block; font-size: 12px; color: var(--muted); margin: 12px 0 6px; font-weight: 600; }
+    input, select {
+      width: 100%; background: var(--card2); color: var(--text);
+      border: 1.5px solid #283B5A; border-radius: 10px; padding: 12px 13px;
+      font-size: 14px; outline: none;
+    }
+    input:focus, select:focus { border-color: var(--blue); }
+    .btn {
+      width: 100%; border: none; border-radius: 11px; padding: 13px 16px;
+      font-size: 14px; font-weight: 700; cursor: pointer; color: #fff;
+      background: linear-gradient(90deg, var(--primary), var(--primary2));
+    }
+    .btn:disabled { opacity: 0.55; }
+    .btn-sm {
+      width: auto; padding: 7px 11px; font-size: 12px; border-radius: 8px;
+      font-weight: 700; border: none; cursor: pointer; color: #fff;
+    }
+    .btn-green { background: #16A34A; }
+    .btn-orange { background: #D97706; }
+    .btn-red { background: #DC2626; }
+    .btn-slate { background: #334155; }
+
+    /* HEADER */
+    .topbar {
+      position: sticky; top: 0; z-index: 20;
+      background: rgba(11,17,32,.92); backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      padding: calc(10px + env(safe-area-inset-top)) 16px 10px;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .topbar-title { font-size: 16px; font-weight: 800; color: var(--blue); display: flex; align-items: center; gap: 8px; }
+    .topbar-title img { width: 26px; height: 26px; border-radius: 6px; }
+    .pill-pc { font-size: 11px; background: #064E3B; color: #6EE7B7; padding: 4px 9px; border-radius: 99px; font-weight: 700; }
+
+    .container { padding: 14px; max-width: 680px; margin: 0 auto; }
+
+    /* STATS GRID */
+    .stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 14px; }
+    .stat { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 12px 14px; }
+    .stat .k { font-size: 11px; color: var(--muted); font-weight: 600; }
+    .stat .v { font-size: 22px; font-weight: 800; margin-top: 4px; color: var(--text); }
+
+    /* CARDS */
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 14px; padding: 14px; margin-bottom: 10px;
+    }
+    .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .ch-name { font-size: 15px; font-weight: 800; color: #fff; }
+    .sub { font-size: 12px; color: var(--muted); margin-top: 3px; word-break: break-word; }
+    .tag { display: inline-block; font-size: 11px; padding: 3px 8px; border-radius: 99px; font-weight: 700; }
+    .tag-ok { background: rgba(34,197,94,.16); color: #4ADE80; }
+    .tag-err { background: rgba(239,68,68,.18); color: #F87171; }
+    .tag-wait { background: rgba(245,158,11,.18); color: #FBBF24; }
+    .tag-blue { background: rgba(56,189,248,.16); color: #38BDF8; }
+
+    /* FORM GRID */
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .check-row { display: flex; align-items: center; gap: 10px; margin: 14px 0; font-size: 13px; color: #E2E8F0; }
+    .check-row input { width: 18px; height: 18px; margin: 0; }
+
+    /* PROGRESS */
+    .pbar-wrap { background: #0B1120; border-radius: 99px; height: 10px; overflow: hidden; margin: 10px 0; border: 1px solid var(--border); }
+    .pbar { height: 100%; background: linear-gradient(90deg, #0284C7, #38BDF8); width: 0%; transition: width .35s; }
+    .logbox {
+      background: #070C17; border: 1px solid #1E293B; border-radius: 10px;
+      padding: 10px; font-family: ui-monospace, monospace; font-size: 11px;
+      color: #CBD5E1; max-height: 170px; overflow-y: auto; line-height: 1.5; white-space: pre-wrap;
+    }
+
+    /* FILTER CHIPS */
+    .chips { display: flex; gap: 6px; overflow-x: auto; margin-bottom: 12px; padding-bottom: 2px; }
+    .chip {
+      flex-shrink: 0; background: var(--card); border: 1px solid var(--border);
+      color: var(--muted); border-radius: 99px; padding: 7px 13px; font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+    .chip.active { background: var(--primary); border-color: var(--blue); color: #fff; }
+
+    /* BOTTOM NAV */
+    .bnav {
+      position: fixed; bottom: 0; left: 0; right: 0; z-index: 30;
+      background: rgba(15,23,42,.96); backdrop-filter: blur(12px);
+      border-top: 1px solid var(--border);
+      display: grid; grid-template-columns: repeat(4, 1fr);
+      padding: 6px 4px calc(8px + env(safe-area-inset-bottom));
+    }
+    .bnav button {
+      background: none; border: none; color: var(--muted);
+      display: flex; flex-direction: column; align-items: center; gap: 3px;
+      font-size: 11px; font-weight: 700; padding: 4px 0; cursor: pointer;
+    }
+    .bnav button .ico { font-size: 19px; line-height: 1; }
+    .bnav button.active { color: var(--blue); }
+
+    .toast {
+      position: fixed; top: 64px; left: 50%; transform: translateX(-50%);
+      background: #1E293B; color: #fff; border: 1px solid var(--blue);
+      padding: 10px 16px; border-radius: 10px; font-size: 13px; font-weight: 600;
+      z-index: 99; box-shadow: 0 10px 30px rgba(0,0,0,.5); max-width: 90%; text-align: center;
+    }
+  </style>
+</head>
+<body>
+
+<div id="toast" class="toast hidden"></div>
+
+<!-- ==================== LOGIN VIEW ==================== -->
+<div id="loginView">
+  <div class="login-card">
+    <div class="logo-wrap">
+      <img src="./icon-192.png" alt="JL Tool" />
+      <h1>JL TOOL</h1>
+      <p>Hệ Thống Quản Lý Kênh TikTok</p>
+    </div>
+    <form id="loginForm">
+      <label>Tài khoản</label>
+      <input id="inpUser" type="text" value="admin" autocomplete="username" required />
+      <label>Mật khẩu</label>
+      <input id="inpPass" type="password" placeholder="Nhập mật khẩu..." autocomplete="current-password" required />
+      <div id="loginErr" style="color:#F87171;font-size:12px;margin-top:10px;min-height:16px"></div>
+      <button type="submit" class="btn" style="margin-top:8px">🔐 ĐĂNG NHẬP</button>
+    </form>
+  </div>
+</div>
+
+<!-- ==================== MAIN APP VIEW ==================== -->
+<div id="appView" class="hidden">
+  <div class="topbar">
+    <div class="topbar-title"><img src="./icon-192.png" alt="JL Tool" /> JL Tool</div>
+    <div class="pill-pc">● PC Đang Kết Nối</div>
+  </div>
+
+  <!-- TAB 1: CHANNELS -->
+  <div id="tab-channels" class="container">
+    <div class="stats">
+      <div class="stat"><div class="k">TỔNG KÊNH</div><div class="v" id="stTotal">-</div></div>
+      <div class="stat"><div class="k">TỔNG ĐÃ ĐĂNG</div><div class="v" id="stPosted" style="color:#4ADE80">-</div></div>
+      <div class="stat"><div class="k">LỊCH CHỜ ĐĂNG</div><div class="v" id="stPending" style="color:#38BDF8">-</div></div>
+      <div class="stat"><div class="k">LỊCH ĐANG LỖI</div><div class="v" id="stFailed" style="color:#F87171">-</div></div>
+    </div>
+    <div style="margin-bottom:12px">
+      <input id="chSearch" type="search" placeholder="🔎 Tìm tên kênh TikTok..." oninput="renderChannels()" />
+    </div>
+    <div id="chList"></div>
+  </div>
+
+  <!-- TAB 2: CUT YOUTUBE -->
+  <div id="tab-cut" class="container hidden">
+    <div class="card">
+      <div class="ch-name" style="color:var(--blue);margin-bottom:4px">✂️ Đưa Nguồn YouTube → PC Tự Cắt & Lên Lịch</div>
+      <div class="sub" style="margin-bottom:12px">Thao tác trên điện thoại, toàn bộ tải & cắt FFmpeg xử lý trực tiếp trên máy tính gốc.</div>
+
+      <label>1. Chọn kênh TikTok nhận video</label>
+      <select id="cutChannel" onchange="onSelectCutChannel()"></select>
+
+      <label>2. Link YouTube (Kênh hoặc Video)</label>
+      <input id="cutUrl" type="url" placeholder="https://www.youtube.com/@... hoặc link video" />
+
+      <div class="grid2">
+        <div>
+          <label>3. Tiêu chí chọn video</label>
+          <select id="cutSort">
+            <option value="popular">🔥 Phổ biến nhất</option>
+            <option value="newest">🆕 Mới nhất</option>
+            <option value="oldest">📜 Cũ nhất</option>
+          </select>
+        </div>
+        <div>
+          <label>4. Thời lượng mỗi tập</label>
+          <select id="cutDur">
+            <option value="0.5-1.0">⚡ 30s – 1 phút</option>
+            <option value="1.0-2.0" selected>🎯 1 – 2 phút</option>
+            <option value="2.0-3.0">🎬 2 – 3 phút</option>
+            <option value="3.0-5.0">📺 3 – 5 phút</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="grid2">
+        <div>
+          <label>5. Số video / ngày</label>
+          <select id="cutPerDay">
+            <option value="1">1 video / ngày</option>
+            <option value="2" selected>2 video / ngày</option>
+            <option value="3">3 video / ngày</option>
+            <option value="4">4 video / ngày</option>
+            <option value="5">5 video / ngày</option>
+            <option value="6">6 video / ngày</option>
+          </select>
+        </div>
+        <div>
+          <label>6. Khung hình cắt</label>
+          <select id="cutCrop">
+            <option value="blur_9_16">📱 9:16 Mờ viền (Chuẩn)</option>
+            <option value="crop_16_9">🖥️ 16:9 Giữ ngang</option>
+            <option value="original">🎞️ Giữ nguyên gốc</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="grid2">
+        <div>
+          <label>7. Chiến lược giờ đăng</label>
+          <select id="cutSchedMode" onchange="toggleIntervalBox()">
+            <option value="golden">🔥 Khung giờ vàng</option>
+            <option value="interval">⏱️ Cách nhau X phút</option>
+          </select>
+        </div>
+        <div id="intervalBox" class="hidden">
+          <label>Cách nhau (phút)</label>
+          <input id="cutInterval" type="number" value="60" min="5" max="720" />
+        </div>
+      </div>
+
+      <label class="check-row">
+        <input id="cutReplace" type="checkbox" />
+        <span>Xóa lịch chờ cũ của kênh này và thay bằng nguồn mới</span>
+      </label>
+
+      <button id="btnStartCut" class="btn" onclick="startCutJob()">🚀 BẮT ĐẦU CẮT TRÊN MÁY TÍNH</button>
+    </div>
+
+    <div id="cutProgressCard" class="card hidden">
+      <div class="row">
+        <div class="ch-name" id="cutJobTitle">Đang xử lý...</div>
+        <span id="cutJobBadge" class="tag tag-blue">Đang chạy</span>
+      </div>
+      <div class="sub" id="cutJobStep"></div>
+      <div class="pbar-wrap"><div id="cutPbar" class="pbar"></div></div>
+      <div id="cutLogs" class="logbox"></div>
+    </div>
+  </div>
+
+  <!-- TAB 3: SCHEDULES -->
+  <div id="tab-schedules" class="container hidden">
+    <div class="chips">
+      <button class="chip active" onclick="setSchedFilter('all', this)">Tất cả</button>
+      <button class="chip" onclick="setSchedFilter('pending', this)">⏳ Chờ đăng</button>
+      <button class="chip" onclick="setSchedFilter('processing', this)">⚡ Đang đăng</button>
+      <button class="chip" onclick="setSchedFilter('failed', this)">❌ Lỗi</button>
+    </div>
+    <div id="schedList"></div>
+  </div>
+
+  <!-- TAB 4: HISTORY & ACCOUNT -->
+  <div id="tab-more" class="container hidden">
+    <div class="card">
+      <div class="ch-name" style="margin-bottom:8px">🔐 Tài Khoản Admin</div>
+      <div class="sub" id="accInfo" style="margin-bottom:10px"></div>
+      <div class="grid2">
+        <input id="oldPw" type="password" placeholder="Mật khẩu cũ" />
+        <input id="newPw" type="password" placeholder="Mật khẩu mới" />
+      </div>
+      <div class="row" style="margin-top:10px">
+        <button class="btn-sm btn-green" onclick="changePassword()">Đổi mật khẩu</button>
+        <button class="btn-sm btn-red" onclick="doLogout()">Đăng xuất</button>
+      </div>
+    </div>
+    <div class="ch-name" style="margin:14px 0 8px;font-size:14px;color:var(--blue)">📜 Lịch Sử Đăng Gần Nhất</div>
+    <div id="histList"></div>
+  </div>
+
+  <!-- BOTTOM NAV -->
+  <nav class="bnav">
+    <button class="active" onclick="switchTab('channels', this)"><span class="ico">📺</span>Kênh</button>
+    <button onclick="switchTab('cut', this)"><span class="ico">✂️</span>Cắt Video</button>
+    <button onclick="switchTab('schedules', this)"><span class="ico">📅</span>Lịch Hẹn</button>
+    <button onclick="switchTab('more', this)"><span class="ico">📜</span>Lịch Sử</button>
+  </nav>
+</div>
+
+<script>
+let TOKEN = localStorage.getItem('jl_admin_token') || '';
+let API_BASE = '';
+let CHANNELS = [];
+let SCHED_FILTER = 'all';
+let CUT_POLL = null;
+
+const ENDPOINT_JSON = 'https://raw.githubusercontent.com/hoangq122203-cell/JL_Tool_updates/main/mobile/endpoint.json';
+
+async function resolveApiBase(force = false) {
+  if (!location.hostname.endsWith('github.io')) {
+    API_BASE = '';
+    return API_BASE;
+  }
+  if (API_BASE && !force) return API_BASE;
+  try {
+    const r = await fetch(`${ENDPOINT_JSON}?t=${Date.now()}`, { cache: 'no-store' });
+    if (r.ok) {
+      const d = await r.json();
+      if (d && d.api_url) {
+        API_BASE = d.api_url.replace(/\/+$/, '');
+        return API_BASE;
+      }
+    }
+  } catch {}
+  return API_BASE;
+}
+
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.remove('hidden');
+  clearTimeout(el._t);
+  el._t = setTimeout(() => el.classList.add('hidden'), 2800);
+}
+
+async function api(path, opts = {}) {
+  await resolveApiBase();
+  const headers = Object.assign({ 'Content-Type': 'application/json' }, opts.headers || {});
+  if (TOKEN) headers['X-Auth-Token'] = TOKEN;
+  let res;
+  try {
+    res = await fetch(`${API_BASE}${path}`, Object.assign({}, opts, { headers }));
+  } catch (e) {
+    // Nếu máy tính vừa khởi động lại tạo đường truyền mới -> tự cập nhật lại endpoint 1 lần
+    await resolveApiBase(true);
+    res = await fetch(`${API_BASE}${path}`, Object.assign({}, opts, { headers }));
+  }
+  if (res.status === 401) {
+    TOKEN = '';
+    localStorage.removeItem('jl_admin_token');
+    showLogin();
+    throw new Error('Phiên đăng nhập hết hạn');
+  }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.detail || 'Lỗi kết nối máy chủ');
+  return data;
+}
+
+function showLogin() {
+  document.getElementById('loginView').classList.remove('hidden');
+  document.getElementById('appView').classList.add('hidden');
+}
+
+function showApp() {
+  document.getElementById('loginView').classList.add('hidden');
+  document.getElementById('appView').classList.remove('hidden');
+  loadOverview();
+  pollCutStatus();
+}
+
+document.getElementById('loginForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  document.getElementById('loginErr').textContent = '';
+  try {
+    await resolveApiBase(true);
+    if (location.hostname.endsWith('github.io') && !API_BASE) {
+      throw new Error('Máy tính gốc chưa bật Chay_JL_Mobile_Admin.bat!');
+    }
+    const res = await fetch(`${API_BASE}/api/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        username: document.getElementById('inpUser').value.trim(),
+        password: document.getElementById('inpPass').value
+      })
+    });
+    const d = await res.json();
+    if (!res.ok) throw new Error(d.detail || 'Đăng nhập thất bại');
+    TOKEN = d.token;
+    localStorage.setItem('jl_admin_token', TOKEN);
+    showApp();
+  } catch (err) {
+    document.getElementById('loginErr').textContent = err.message === 'Failed to fetch'
+      ? 'Không kết nối được máy tính gốc (kiểm tra máy tính đã bật Chay_JL_Mobile_Admin.bat chưa!)'
+      : err.message;
+  }
+});
+
+async function doLogout() {
+  try { await api('/api/logout', { method: 'POST' }); } catch {}
+  TOKEN = '';
+  localStorage.removeItem('jl_admin_token');
+  showLogin();
+}
+
+function switchTab(name, btn) {
+  ['channels', 'cut', 'schedules', 'more'].forEach(t => {
+    document.getElementById('tab-' + t).classList.toggle('hidden', t !== name);
+  });
+  document.querySelectorAll('.bnav button').forEach(b => b.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+  if (name === 'channels') loadOverview();
+  if (name === 'schedules') loadSchedules();
+  if (name === 'more') loadHistory();
+  if (name === 'cut') pollCutStatus();
+}
+
+async function loadOverview() {
+  try {
+    const d = await api('/api/overview');
+    const s = d.stats;
+    document.getElementById('stTotal').textContent = `${s.logged_in_channels}/${s.total_channels}`;
+    document.getElementById('stPosted').textContent = s.total_posted;
+    document.getElementById('stPending').textContent = s.pending_schedules;
+    document.getElementById('stFailed').textContent = s.failed_schedules;
+    CHANNELS = d.channels || [];
+    renderChannels();
+    populateCutChannels();
+  } catch {}
+}
+
+function renderChannels() {
+  const q = (document.getElementById('chSearch').value || '').toLowerCase();
+  const list = CHANNELS.filter(c => c.name.toLowerCase().includes(q));
+  const box = document.getElementById('chList');
+  if (!list.length) {
+    box.innerHTML = '<div class="card sub" style="text-align:center">Chưa có kênh nào</div>';
+    return;
+  }
+  box.innerHTML = list.map(c => `
+    <div class="card">
+      <div class="row">
+        <div class="ch-name">@${esc(c.name)}</div>
+        <span class="tag ${c.is_logged_in ? 'tag-ok' : 'tag-err'}">${c.is_logged_in ? '● Đã đăng nhập' : '● Chưa đăng nhập'}</span>
+      </div>
+      <div class="sub">Đã đăng: <b>${c.posted_count}</b> &nbsp;|&nbsp; Chờ đăng: <b style="color:${c.pending_count>0?'#38BDF8':'#F87171'}">${c.pending_count} video</b> &nbsp;|&nbsp; ${c.network_type === 'proxy' ? 'Proxy' : 'VPN'}</div>
+      ${c.youtube_channel_name ? `<div class="sub">📺 Nguồn: ${esc(c.youtube_channel_name)}</div>` : ''}
+      <div style="margin-top:10px;display:flex;gap:8px">
+        <button class="btn-sm btn-slate" onclick="jumpToCut(${c.id})">✂️ Cắt nguồn YouTube</button>
+      </div>
+    </div>
+  `).join('');
+}
+
+function populateCutChannels() {
+  const sel = document.getElementById('cutChannel');
+  const prev = sel.value;
+  sel.innerHTML = CHANNELS.map(c => `<option value="${c.id}">@${esc(c.name)} (còn ${c.pending_count} chờ)</option>`).join('');
+  if (prev) sel.value = prev;
+  onSelectCutChannel();
+}
+
+function onSelectCutChannel() {
+  const cid = Number(document.getElementById('cutChannel').value);
+  const ch = CHANNELS.find(c => c.id === cid);
+  if (ch && ch.youtube_source_url && !document.getElementById('cutUrl').value) {
+    document.getElementById('cutUrl').value = ch.youtube_source_url;
+  }
+}
+
+function jumpToCut(cid) {
+  const navBtns = document.querySelectorAll('.bnav button');
+  switchTab('cut', navBtns[1]);
+  document.getElementById('cutChannel').value = String(cid);
+  const ch = CHANNELS.find(c => c.id === cid);
+  document.getElementById('cutUrl').value = (ch && ch.youtube_source_url) ? ch.youtube_source_url : '';
+}
+
+function toggleIntervalBox() {
+  const mode = document.getElementById('cutSchedMode').value;
+  document.getElementById('intervalBox').classList.toggle('hidden', mode !== 'interval');
+}
+
+async function startCutJob() {
+  const cid = Number(document.getElementById('cutChannel').value);
+  const url = document.getElementById('cutUrl').value.trim();
+  if (!cid || !url) return toast('Vui lòng chọn kênh và dán link YouTube!');
+  const [minD, maxD] = document.getElementById('cutDur').value.split('-').map(Number);
+  const btn = document.getElementById('btnStartCut');
+  btn.disabled = true;
+  try {
+    await api('/api/cut-series', {
+      method: 'POST',
+      body: JSON.stringify({
+        channel_id: cid,
+        source_url: url,
+        sort_mode: document.getElementById('cutSort').value,
+        min_duration_min: minD,
+        max_duration_min: maxD,
+        videos_per_day: Number(document.getElementById('cutPerDay').value),
+        crop_mode: document.getElementById('cutCrop').value,
+        schedule_mode: document.getElementById('cutSchedMode').value,
+        interval_minutes: Number(document.getElementById('cutInterval').value) || 60,
+        force_replace: document.getElementById('cutReplace').checked
+      })
+    });
+    toast('Đã gửi lệnh cắt sang máy tính gốc!');
+    pollCutStatus();
+  } catch (e) {
+    toast(e.message);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function pollCutStatus() {
+  clearTimeout(CUT_POLL);
+  try {
+    const d = await api('/api/cut-status');
+    const job = d.active;
+    const card = document.getElementById('cutProgressCard');
+    if (job) {
+      card.classList.remove('hidden');
+      document.getElementById('cutJobTitle').textContent = `✂️ @${job.channel_name} (${job.progress}%)`;
+      document.getElementById('cutJobStep').textContent = job.step || '';
+      document.getElementById('cutPbar').style.width = `${job.progress || 0}%`;
+      const badge = document.getElementById('cutJobBadge');
+      if (job.status === 'running') { badge.className = 'tag tag-blue'; badge.textContent = 'Đang chạy PC'; }
+      else if (job.status === 'done') { badge.className = 'tag tag-ok'; badge.textContent = 'Hoàn tất'; }
+      else { badge.className = 'tag tag-err'; badge.textContent = 'Chưa hoàn tất'; }
+      const logBox = document.getElementById('cutLogs');
+      logBox.textContent = (job.logs || []).join('\n');
+      logBox.scrollTop = logBox.scrollHeight;
+      if (job.status === 'running') {
+        CUT_POLL = setTimeout(pollCutStatus, 2000);
+      }
+    }
+  } catch {}
+}
+
+function setSchedFilter(st, el) {
+  SCHED_FILTER = st;
+  document.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+  if (el) el.classList.add('active');
+  loadSchedules();
+}
+
+async function loadSchedules() {
+  try {
+    const d = await api(`/api/schedules?status=${SCHED_FILTER}`);
+    const items = d.items || [];
+    const box = document.getElementById('schedList');
+    if (!items.length) {
+      box.innerHTML = '<div class="card sub" style="text-align:center">Không có lịch hẹn nào</div>';
+      return;
+    }
+    box.innerHTML = items.map(s => {
+      let badge = '<span class="tag tag-wait">⏳ Chờ đăng</span>';
+      if (s.status === 'processing') badge = '<span class="tag tag-blue">⚡ Đang đăng</span>';
+      else if (s.status === 'failed') badge = `<span class="tag tag-err">❌ Lỗi (${s.retry_count})</span>`;
+      else if (s.status === 'success') badge = '<span class="tag tag-ok">✅ Đã đăng</span>';
+      return `
+        <div class="card">
+          <div class="row"><div class="ch-name">@${esc(s.channel_name)}</div>${badge}</div>
+          <div class="sub" style="color:#E2E8F0;margin-top:4px">${esc(s.video_title)}</div>
+          <div class="sub">⏰ ${esc(s.scheduled_time)}</div>
+          ${s.error_message ? `<div class="sub" style="color:#F87171">⚠️ ${esc(s.error_message)}</div>` : ''}
+          <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">
+            ${s.status === 'pending' ? `<button class="btn-sm btn-green" onclick="postNow(${s.id})">▶ Đăng ngay</button>` : ''}
+            ${s.status === 'failed' ? `<button class="btn-sm btn-orange" onclick="retrySched(${s.id})">🔄 Thử lại</button>` : ''}
+            <button class="btn-sm btn-red" onclick="delSched(${s.id})">🗑️ Xóa</button>
+          </div>
+        </div>
+      `;
+    }).join('');
+  } catch {}
+}
+
+async function postNow(id) {
+  try { const r = await api(`/api/schedules/${id}/post-now`, { method: 'POST' }); toast(r.message); loadSchedules(); }
+  catch (e) { toast(e.message); }
+}
+async function retrySched(id) {
+  try { const r = await api(`/api/schedules/${id}/retry`, { method: 'POST' }); toast(r.message); loadSchedules(); }
+  catch (e) { toast(e.message); }
+}
+async function delSched(id) {
+  if (!confirm('Xóa video này khỏi lịch hẹn?')) return;
+  try { const r = await api(`/api/schedules/${id}`, { method: 'DELETE' }); toast(r.message); loadSchedules(); }
+  catch (e) { toast(e.message); }
+}
+
+async function loadHistory() {
+  try {
+    const [me, h] = await Promise.all([api('/api/me'), api('/api/history?limit=60')]);
+    document.getElementById('accInfo').innerHTML =
+      `Đăng nhập: <b>${esc(me.username)}</b> | Phiên bản PC: <b>v${esc(me.app_version)}</b>`;
+    const items = h.items || [];
+    const box = document.getElementById('histList');
+    if (!items.length) {
+      box.innerHTML = '<div class="card sub" style="text-align:center">Chưa có lịch sử đăng</div>';
+      return;
+    }
+    box.innerHTML = items.map(x => `
+      <div class="card">
+        <div class="row">
+          <div class="ch-name">@${esc(x.channel_name)}</div>
+          <span class="tag ${x.status === 'success' ? 'tag-ok' : 'tag-err'}">${x.status === 'success' ? '✅ Thành công' : '❌ Thất bại'}</span>
+        </div>
+        <div class="sub" style="color:#E2E8F0">${esc(x.video_title)}</div>
+        <div class="sub">⏰ ${esc(x.posted_at)}</div>
+        ${x.error_message ? `<div class="sub" style="color:#F87171">⚠️ ${esc(x.error_message)}</div>` : ''}
+      </div>
+    `).join('');
+  } catch {}
+}
+
+async function changePassword() {
+  const old_password = document.getElementById('oldPw').value;
+  const new_password = document.getElementById('newPw').value;
+  if (!old_password || !new_password) return toast('Nhập đủ mật khẩu cũ và mới!');
+  try {
+    const r = await api('/api/change-password', { method: 'POST', body: JSON.stringify({ old_password, new_password }) });
+    toast(r.message);
+    document.getElementById('oldPw').value = '';
+    document.getElementById('newPw').value = '';
+  } catch (e) { toast(e.message); }
+}
+
+function esc(s) {
+  return String(s || '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+}
+
+// Auto-check session on boot
+(async () => {
+  try { await api('/api/me'); showApp(); }
+  catch { showLogin(); }
+})();
+</script>
+</body>
+</html>
