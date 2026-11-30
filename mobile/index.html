@@ -166,9 +166,12 @@
     </div>
     <form id="loginForm" autocomplete="on">
       <label for="inpUser">Tài khoản</label>
-      <input id="inpUser" name="username" type="text" value="admin" autocomplete="username" required />
+      <input id="inpUser" name="username" type="text" value="admin" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required />
       <label for="inpPass">Mật khẩu</label>
-      <input id="inpPass" name="password" type="password" placeholder="Nhập mật khẩu..." autocomplete="current-password" required />
+      <div style="position:relative">
+        <input id="inpPass" name="password" type="password" placeholder="Nhập mật khẩu..." autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" style="padding-right:44px" required />
+        <button type="button" onclick="toggleShowPw()" style="position:absolute;right:8px;top:50%;transform:translateY(-50%);background:none;border:none;color:#94A3B8;font-size:16px;cursor:pointer;padding:6px">👁️</button>
+      </div>
       <label class="check-row" style="margin:12px 0 6px">
         <input id="chkSavePw" type="checkbox" checked />
         <span>Lưu tài khoản & mật khẩu trên điện thoại</span>
@@ -348,17 +351,17 @@ async function resolveApiBase(force = false) {
     return API_BASE;
   }
   if (API_BASE && !force) return API_BASE;
-  // Ưu tiên GitHub API (không bị cache CDN 5 phút như raw.githubusercontent.com)
+  // Ưu tiên GitHub API chuẩn JSON (không cần custom header, tránh CORS preflight trên Safari)
   try {
-    const r = await fetch(`${ENDPOINT_API}?t=${Date.now()}`, {
-      headers: { 'Accept': 'application/vnd.github.raw+json' },
-      cache: 'no-store'
-    });
+    const r = await fetch(`${ENDPOINT_API}?t=${Date.now()}`, { cache: 'no-store' });
     if (r.ok) {
-      const d = await r.json();
-      if (d && d.api_url) {
-        API_BASE = d.api_url.replace(/\/+$/, '');
-        return API_BASE;
+      const meta = await r.json();
+      if (meta && meta.content) {
+        const d = JSON.parse(atob(meta.content.replace(/\n/g, '')));
+        if (d && d.api_url) {
+          API_BASE = d.api_url.replace(/\/+$/, '');
+          return API_BASE;
+        }
       }
     }
   } catch {}
@@ -513,6 +516,11 @@ async function api(path, opts = {}) {
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.detail || 'Lỗi kết nối máy chủ');
   return data;
+}
+
+function toggleShowPw() {
+  const el = document.getElementById('inpPass');
+  el.type = el.type === 'password' ? 'text' : 'password';
 }
 
 function showLogin() {
